@@ -2,12 +2,12 @@
 # Antonio De la Merced 01/27/26
 
 ## Overview
-This homework extends the book review API by adding **user authentication** and **basic security practices**
+This homework extends the book review API by adding user authentication and basic security practices
 
 
 ## Users Collection
 
-The `Users` collection in MongoDB Atlas contains the following fields:
+The Users collection in MongoDB Atlas contains the following fields:
 
 Username
 Email
@@ -17,19 +17,19 @@ CreatedAt
 
 ## Security Best Practices 
 
-- **JWT-based authentication** to protect sensitive routes  
-- **Input validation** with `express-validator`  
-- **Helmet middleware** for basic HTTP security headers  
-- **Proper HTTP status codes** used throughout the API  
+- JWT-based authentication - to protect sensitive routes  
+- Input validation - with express-validator`  
+- Helmet middleware - for basic HTTP security headers  
+- Proper HTTP status - codes used throughout the API  
 
 
-## API Endpoints
+## API 
 
 ### 1. Register a User
 
 POST /users
-- **Content-Type:** `application/json`  
-- **Body:**
+- Content-Type: - `application/json`  
+- Body:
 
 ```json
 {
