@@ -2,21 +2,27 @@
 Antonio De la Merced
 01/12/2025
 CS234W
-Homework 1
+Homework 2
 Server.js
 
 */
 
 const express = require("express");
-const mongoose = require("mongoose");
 const apiBooks = require("./routes/apibooks"); 
 require("dotenv").config();
+require("./config/db");
+const helmet = require('helmet');
+
+
+const userRoutes = require("./routes/userRouter");
+
 
 const app = express();
 const PORT = 3000;
 
+app.use(helmet());
 app.use(express.json());
-
+app.use("/users", userRoutes);
 app.use("/books", apiBooks);
 
 
@@ -29,10 +35,6 @@ app.use((req, res) => {
   res.status(404).json({ error: "Route not found" });
 });
 
-// connect to Mongo
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("Connected to MongoDB");
-    app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
-  })
-  .catch(err => console.error(err));
+app.listen(PORT, () => {
+  console.log(`Updated Server running on ${PORT}`);
+});
