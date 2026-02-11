@@ -1,136 +1,128 @@
-/** 
- * userController.js
- */
+/**
+ * userControllers.js
  
-//make sure we have access to the express validator, bcrypt, and jsonwebtoken libraries
-//in addition to the User model
-const { validationResult } = require('express-validator');
+ */
+
+const { validationResult } = require("express-validator");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const User = require('../models/User');
+const mongoose = require("mongoose");
+const User = require("../models/user");
 
-//get the whole collection of users
-exports.getAllUsers = async (request, response) => {
-    try {
-        const allUsers = await User.find({}, {userName: 1, email: 1, createdAt: 1});
-        response.status(200).json(allUsers);
-    }
-    catch (errMsg) {
-        response.status(500).json({ error: "Server error: " + errMsg});
-    }
-}
+exports.findSum = (num1, num2) => {
+  if (!isNaN(num1) && !isNaN(num2)) return Number(num1) + Number(num2);
+  return "not a number";
+};
 
-//get a single user record from a username
-exports.getUserByName = async (request, response) => {
-    const myUserName = request.params.theUserName;
+// GET all users
+exports.getAllUsers = async (req, res, next) => {
+  try {
+    const users = await User.find({}, { userName: 1, email: 1, createdAt: 1 });
+    res.status(200).json(users);
+  } catch (err) {
+    next(err);
+  }
+};
 
-    try {
-        const myUserRecord = await User.findOne({userName: myUserName}, {userName: 1, email: 1, createdAt: 1});
-        if(!myUserRecord) return response.status(404).json({ message: "User not found" });
-        response.status(200).json(myUserRecord);
-    }
-    catch (errMsg) {
-        response.status(500).json({ error: "Server error: " + errMsg});
-    }
-}
+// GET single user by username
+exports.getUserByName = async (req, res, next) => {
+  try {
+    const user = await User.findOne({ userName: req.params.theUserName });
 
-//add a new record
-exports.addNewUser = async (request, response) => {
-    const errors = validationResult(request);
+    if (!user) return res.status(404).json({ error: "User not found" });
 
-    if(!errors.isEmpty()) {
-        return response.status(400).json({ errors: errors.array() });
-    }
+    res.status(200).json(user);
+  } catch (err) {
+    next(err);
+  }
+};
 
-    try {
-        const userExists = await User.findOne({ userName: request.body.userName });
-        if (userExists) {
-            return response.status(409).json({ message: "Username already exists" });
-        }
+// ADD new user
+exports.addNewUser = async (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
-        const passwordHash = await bcrypt.hash(request.body.password, 10);
+  try {
+    const exists = await User.findOne({ userName: req.body.userName });
+    if (exists) return res.status(409).json({ error: "Username already exists" });
 
-        const myUser = await User.create({
-            userName: request.body.userName, email: request.body.email, passwordHash,
-        });
+    const passwordHash = await bcrypt.hash(req.body.password, 10);
 
-        response.status(201).json({ 
-            message: "Success", 
-            id: myUser._id, 
-            userName: myUser.userName,
-            email: myUser.email,
-            createdAt: myUser.createdAt
-        });
+    const user = await User.create({
+      userName: req.body.userName,
+      email: req.body.email,
+      passwordHash,
+    });
 
-    }
-    catch (errorMsg) {
-        response.status(500).json({ error: "Failed to create user" });
-    }
-}
+    res.status(201).json({
+      message: "User created",
+      id: user._id,
+      userName: user.userName,
+      email: user.email,
+      createdAt: user.createdAt,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
 
-//login authenticate a user and return a JWT
-exports.loginUser = async(request, response) => {
-    try {
-        const myUser = await User.findOne({ userName: request.body.userName });
-        if (!myUser) {
-            return response.status(401).json({ message: "Username or password incorrect"});
-        }
+// LOGIN user
+exports.loginUser = async (req, res, next) => {
+  try {
+    const user = await User.findOne({ userName: req.body.userName });
+    if (!user) return res.status(401).json({ error: "Username or password incorrect" });
 
-        const passwordMatch = await bcrypt.compare(
-            request.body.password,
-            myUser.passwordHash
-        );
+    const match = await bcrypt.compare(req.body.password, user.passwordHash);
+    if (!match) return res.status(401).json({ error: "Username or password incorrect" });
 
-        if(!passwordMatch) {
-           return response.status(401).json({ message: "Username or password incorrect"});
-        }
+    const token = jwt.sign(
+      { id: user._id, userName: user.userName },
+      process.env.JWT_SECRET,
+      { expiresIn: "30m" }
+    );
 
-        const token = jwt.sign(
-            { id: myUser._id, userName: myUser.userName },process.env.JWT_SECRET,{ expiresIn: "0.5h"}
-        );
-        response.status(200).json({ token });
+    res.json({ token });
+  } catch (err) {
+    next(err);
+  }
+};
 
-    }
-    catch (errorMsg) {
-        response.status(500).json({error: "Login failed"});
-    }
-}
+// DELETE user by ID
+exports.deleteUserById = async (req, res, next) => {
+  const { theUserId } = req.params;
 
-//delete a record from a userID
-exports.deleteUserById = async (request, response) => {
-    const myUserId = request.params.theUserId;
+  if (!mongoose.Types.ObjectId.isValid(theUserId))
+    return res.status(400).json({ error: "Invalid user ID" });
 
-    try {const deletedRecord = await User.findByIdAndDelete(myUserId);
-        if(!deletedRecord) return response.status(404).json({ message: "User not found" });
-        response.status(200).json({ success: deletedRecord});
-    }
-    catch (errMsg) {
-        response.status(500).json({ error: "Server error: " + errMsg});
-    }
-}
+  try {
+    const deleted = await User.findByIdAndDelete(theUserId);
+    if (!deleted) return res.status(404).json({ error: "User not found" });
 
-//update a record from a userID
-exports.editUserById = async (request, response) => {
-     const myUserId = request.params.theUserId;
-     const { userName, email, password } = request.body;
+    res.status(200).json({ message: "User deleted", deleted });
+  } catch (err) {
+    next(err);
+  }
+};
 
-     try {
-        const passwordHash = await bcrypt.hash(password, 10);
-        const editedUser = await User.findByIdAndUpdate(
-            myUserId,
-            { userName, email, passwordHash },
-            { new: true }
-        );
+// EDIT user by ID
+exports.editUserById = async (req, res, next) => {
+  const { theUserId } = req.params;
 
-        if(!editedUser) return response.status(404).json({ message: "User not found" });
+  if (!mongoose.Types.ObjectId.isValid(theUserId))
+    return res.status(400).json({ error: "Invalid user ID" });
 
-        response.status(200).json({ 
-            message: "User edited", 
-            user: { userName: editedUser.userName, email: editedUser.email, createdAt: editedUser.createdAt }
-        });
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
-     }
-     catch (errMsg) {
-        response.status(500).json({ error: "Server error: " + errMsg});
-    }
-}
+  try {
+    const update = { ...req.body };
+    if (update.password) update.passwordHash = await bcrypt.hash(update.password, 10);
+
+    const edited = await User.findByIdAndUpdate(theUserId, update, { new: true });
+    if (!edited) return res.status(404).json({ error: "User not found" });
+
+    res.status(200).json({ message: "User updated", edited });
+  } catch (err) {
+    next(err);
+  }
+};
